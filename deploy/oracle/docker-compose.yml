@@ -1,0 +1,63 @@
+# Utsav Entry on one VM: PostgreSQL + app + Caddy (automatic HTTPS from Let's Encrypt).
+# Started by setup.sh; settings come from .env in this folder.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: utsav
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: utsav
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U utsav -d utsav"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # not published: only the app can reach the database
+
+  app:
+    build: ../..
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://utsav:${DB_PASSWORD}@db:5432/utsav
+      UE_SECRET: ${UE_SECRET}
+      UE_ADMIN_PASSWORD: ${UE_ADMIN_PASSWORD}
+      UE_TIMEZONE: ${UE_TIMEZONE:-Asia/Kolkata}
+      UE_RL_IP_MAX: ${UE_RL_IP_MAX:-3000}
+      UE_DATABASE_POOL: "20"
+    # not published: only Caddy can reach the app
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    # dump every 30 minutes, keep the last 96 (two days)
+    entrypoint: ["sh", "-c", "while true; do pg_dump -h db -U utsav -d utsav -Fc -f /backups/utsav-$$(date +%Y%m%d-%H%M).dump && ls -1t /backups/*.dump | tail -n +97 | xargs -r rm --; sleep 1800; done"]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
