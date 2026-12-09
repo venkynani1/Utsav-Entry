@@ -41,7 +41,6 @@ elif [ -n "${1:-}" ]; then
 fi
 mkdir -p backups
 
-git -C ../.. pull --ff-only 2>/dev/null || true
 docker compose up -d --build
 
 . ./.env

@@ -21,5 +21,5 @@ Everything runs on one VM: the app, PostgreSQL (not reachable from outside), Cad
    It takes 5 to 10 minutes and prints the site address and the organizer password (also stored in `deploy/oracle/.env`).
 7. **Prepare the event** at `https://<address>/admin`: upload the list, set the gate PIN, print the poster, and open check-in on event day.
 
-Update to the latest code: `cd ~/Utsav-Entry/deploy/oracle && sudo git -C ../.. pull && sudo ./setup.sh`.
+Update to the latest code: `cd ~/Utsav-Entry && git pull && cd deploy/oracle && sudo ./setup.sh`.
 Logs: `sudo docker compose logs -f app`. Restore a backup: `sudo docker compose exec -T db pg_restore -U utsav -d utsav --clean < backups/<file>.dump`.
