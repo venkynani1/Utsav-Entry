@@ -5,9 +5,19 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+. /etc/os-release
 if ! command -v docker >/dev/null; then
   echo "Installing Docker..."
-  curl -fsSL https://get.docker.com | sh
+  if [ "$ID" = "ol" ] || [ "$ID" = "rhel" ] || [ "$ID" = "centos" ]; then
+    # Oracle Linux: Docker CE from the CentOS/RHEL repository
+    dnf -y install dnf-plugins-core git openssl >/dev/null
+    dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
+    dnf -y remove podman buildah runc >/dev/null 2>&1 || true
+    dnf -y install docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  else
+    curl -fsSL https://get.docker.com | sh
+  fi
+  systemctl enable --now docker
 fi
 
 # Small VMs (1 GB RAM) need swap to build the app.
@@ -16,7 +26,10 @@ if [ "$(free -m | awk '/Mem:/{print $2}')" -lt 3000 ] && ! swapon --show | grep 
   grep -q /swapfile /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 
-# Oracle's Ubuntu images block everything except SSH in iptables: open 80 and 443.
+# Oracle images block everything except SSH in the host firewall: open 80 and 443.
+if command -v firewall-cmd >/dev/null && systemctl is-active --quiet firewalld; then
+  firewall-cmd --permanent --add-service=http --add-service=https >/dev/null && firewall-cmd --reload >/dev/null
+fi
 for p in 80 443; do
   iptables -C INPUT -p tcp --dport $p -j ACCEPT 2>/dev/null || iptables -I INPUT 6 -p tcp --dport $p -j ACCEPT
 done
