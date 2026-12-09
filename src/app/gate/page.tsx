@@ -257,6 +257,7 @@ export default function GatePage() {
   const [manual, setManual] = useState<{ id?: string } | null>(null);
   const [showStats, setShowStats] = useState(false);
   const [camError, setCamError] = useState('');
+  const [count, setCount] = useState<{ entered: number; registered: number } | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modeRef = useRef(mode);
@@ -269,6 +270,17 @@ export default function GatePage() {
   const loadMe = useCallback(() => api<Me>('/api/gate/me').then(setMe).catch(() => setMe({ signed_in: false, name: null, event_name: 'Utsav', pin_set: true })), []);
   useEffect(() => { void loadMe(); }, [loadMe]);
 
+  // Live counter for the top-right badge: refreshed every 5 s and right after every result.
+  const refreshCount = useCallback(() => {
+    api<Stats>('/api/gate/stats').then((s) => setCount({ entered: s.entered, registered: s.registered })).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!me?.signed_in) return;
+    refreshCount();
+    const t = setInterval(() => { if (document.visibilityState === 'visible') refreshCount(); }, 5000);
+    return () => clearInterval(t);
+  }, [me?.signed_in, refreshCount]);
+
   const next = useCallback(() => {
     setResult(null);
     setMode('scanning');
@@ -276,9 +288,13 @@ export default function GatePage() {
 
   const show = useCallback((r: Scan) => {
     beep(r.result === 'allow');
+    if (r.result === 'allow') {
+      setCount((c) => (c ? { ...c, entered: c.entered + 1 } : c));
+      refreshCount();
+    }
     setResult(r);
     setMode('result');
-  }, []);
+  }, [refreshCount]);
 
   const onCode = useCallback(async (code: string) => {
     const now = Date.now();
@@ -378,12 +394,19 @@ export default function GatePage() {
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
         <div className="aspect-square w-[70vmin] rounded-3xl border-4 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
       </div>
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div>
           <div className="text-xs uppercase tracking-widest text-orange-200">{me.event_name} gate</div>
           <div className="font-semibold">{me.name}</div>
+          <button className="mt-1 rounded-md bg-white/15 px-2 py-1 text-xs" onClick={signOut}>Sign out</button>
         </div>
-        <button className="rounded-lg bg-white/15 px-3 py-2 text-sm" onClick={signOut}>Sign out</button>
+        <button onClick={() => setShowStats(true)} className="rounded-xl bg-black/60 px-3 py-1.5 text-right ring-1 ring-white/30" aria-label="Checked in out of expected">
+          <div className="text-2xl font-black tabular-nums leading-tight">
+            <span className="text-emerald-300">{count ? count.entered.toLocaleString() : '…'}</span>
+            <span className="text-base font-semibold text-white/70"> / {count ? count.registered.toLocaleString() : '…'}</span>
+          </div>
+          <div className="text-[10px] uppercase tracking-wider text-white/70">checked in / expected</div>
+        </button>
       </div>
       {mode === 'checking' && (
         <div className="absolute inset-x-0 top-1/2 flex justify-center">
