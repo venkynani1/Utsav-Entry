@@ -56,6 +56,7 @@ function StatTiles({ s }: { s: Stats }) {
 function Overview({ data, reload }: { data: SettingsRes; reload: () => void }) {
   const [name, setName] = useState(data.event_name);
   const [pin, setPin] = useState('');
+  const [wipe, setWipe] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const save = async (b: Record<string, unknown>, ok: string) => {
@@ -101,6 +102,18 @@ function Overview({ data, reload }: { data: SettingsRes; reload: () => void }) {
         <div className="card space-y-3">
           <h2 className="font-head text-lg uppercase">Security</h2>
           <button className="btn-secondary w-full" onClick={() => save({ sign_out_admins: true }, 'All organizer sessions signed out')}>Sign out every organizer session</button>
+        </div>
+        <div className="card space-y-3 lg:col-span-2">
+          <h2 className="font-head text-lg uppercase">Start fresh</h2>
+          <p className="text-sm text-slate-600">Deletes every uploaded Emp ID and name, all passes and all entries, and closes check-in. Old passes stop working. The gate PIN, event name and activity log are kept. This cannot be undone, so download the attendance first if you need it.</p>
+          <form className="flex gap-2" onSubmit={async (e) => {
+            e.preventDefault(); setMsg(''); setErr('');
+            try { const r = await api<{ deleted: number }>('/api/admin/reset', { body: { confirm: wipe } }); setWipe(''); setMsg(`Deleted ${r.deleted} people. Upload the new list next.`); reload(); }
+            catch (x) { setErr(x instanceof ApiError ? x.message : 'Delete failed'); }
+          }}>
+            <input className="input flex-1 font-mono" placeholder="Type DELETE to confirm" value={wipe} onChange={(e) => setWipe(e.target.value)} maxLength={10} />
+            <button className="btn-primary" disabled={wipe !== 'DELETE'}>Delete all data</button>
+          </form>
         </div>
       </div>
       {msg && <p role="status" className="font-bold text-neon-yellow">{msg}</p>}
