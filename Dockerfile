@@ -16,7 +16,9 @@ COPY --from=build /app/.next ./.next
 COPY next.config.mjs ./
 COPY db ./db
 COPY scripts ./scripts
+# Shared with Caddy, which serves the static files (JS, CSS, fonts) itself so Node is free for check-ins and scans.
+RUN mkdir -p /static-out && chown node:node /static-out
 USER node
 EXPOSE 3000
-# Apply database migrations, then serve.
-CMD ["sh", "-c", "node scripts/migrate.mjs && exec node_modules/.bin/next start -p 3000 -H 0.0.0.0"]
+# Hand static files to Caddy, apply database migrations, then serve (see scripts/start.sh).
+CMD ["sh", "scripts/start.sh"]

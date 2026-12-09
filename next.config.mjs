@@ -27,6 +27,8 @@ const securityHeaders = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Caddy compresses (faster than Node on a small server); set UE_NEXT_COMPRESS=1 when running without Caddy.
+  compress: process.env.UE_NEXT_COMPRESS === '1',
   serverExternalPackages: ['@node-rs/argon2', 'exceljs'],
   async headers() {
     return [{ source: '/(.*)', headers: securityHeaders }];

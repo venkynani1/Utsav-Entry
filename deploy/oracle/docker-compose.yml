@@ -27,8 +27,10 @@ services:
       UE_SECRET: ${UE_SECRET}
       UE_ADMIN_PASSWORD: ${UE_ADMIN_PASSWORD}
       UE_TIMEZONE: ${UE_TIMEZONE:-Asia/Kolkata}
-      UE_RL_IP_MAX: ${UE_RL_IP_MAX:-3000}
+      UE_RL_IP_MAX: ${UE_RL_IP_MAX:-6000}
       UE_DATABASE_POOL: "20"
+    volumes:
+      - next_static:/static-out
     # not published: only Caddy can reach the app
 
   caddy:
@@ -42,6 +44,7 @@ services:
       DOMAIN: ${DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - next_static:/srv:ro
       - caddy_data:/data
       - caddy_config:/config
 
@@ -59,5 +62,6 @@ services:
 
 volumes:
   pgdata:
+  next_static:
   caddy_data:
   caddy_config:

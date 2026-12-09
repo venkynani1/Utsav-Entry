@@ -46,12 +46,14 @@ DB_PASSWORD=$(openssl rand -hex 24)
 UE_SECRET=$(openssl rand -base64 32)
 UE_ADMIN_PASSWORD=$ADMIN_PW
 UE_TIMEZONE=Asia/Kolkata
-UE_RL_IP_MAX=3000
+UE_RL_IP_MAX=6000
 ENV
   echo "Created .env (keep it private)."
 elif [ -n "${1:-}" ]; then
   sed -i "s/^DOMAIN=.*/DOMAIN=$1/" .env
 fi
+# Older installs: raise the per-network limit (everyone at the venue shares one Wi-Fi address).
+sed -i 's/^UE_RL_IP_MAX=3000$/UE_RL_IP_MAX=6000/' .env
 mkdir -p backups
 
 docker compose up -d --build

@@ -1,6 +1,27 @@
 {$DOMAIN} {
-	encode gzip
-	reverse_proxy app:3000 {
-		header_up X-Real-IP {remote_host}
+	# JS, CSS and fonts: served by Caddy straight from disk, already compressed at startup
+	# (scripts/start.sh) and cached on phones for a year. No per-request compression: with
+	# 1000 phones at once, on-the-fly compression is what runs a small server out of memory.
+	@static {
+		path /_next/static/*
+		file {
+			root /srv
+			try_files {path}
+		}
+	}
+	handle @static {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		header X-Content-Type-Options nosniff
+		file_server {
+			precompressed gzip
+		}
+	}
+
+	# Pages (about 6 KB) and the API (small JSON): passed to the app as they are.
+	handle {
+		reverse_proxy app:3000 {
+			header_up X-Real-IP {remote_host}
+		}
 	}
 }
