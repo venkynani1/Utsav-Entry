@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/components/api';
+import { EventTitle, Hexaware } from '@/components/brand';
 
 interface Stats { registered: number; entered: number; entered_registered: number; by_scan: number; by_manual: number; walk_ins: number; passes_issued: number }
 interface SettingsRes { event_name: string; checkin_open: boolean; volunteer_pin_set: boolean; stats: Stats }
@@ -14,13 +15,15 @@ function Login({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4">
+      <div className="retro-floor" />
+      <div className="mb-6 text-center"><Hexaware /><div className="mt-4"><EventTitle name="Mavericks Utsav 2026" size="sm" /></div></div>
       <form className="card space-y-4" onSubmit={async (e) => {
         e.preventDefault(); setBusy(true); setErr('');
         try { await api('/api/admin/login', { body: { password: pw } }); onDone(); }
         catch (x) { setErr(x instanceof ApiError ? x.message : 'Sign-in failed'); }
         finally { setBusy(false); setPw(''); }
       }}>
-        <h1 className="text-2xl font-extrabold">Utsav Entry organizer</h1>
+        <h1 className="text-center font-head text-2xl uppercase">Organizer console</h1>
         <label className="block"><span className="label">Password</span>
           <input className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required />
         </label>
@@ -65,7 +68,7 @@ function Overview({ data, reload }: { data: SettingsRes; reload: () => void }) {
       <StatTiles s={data.stats} />
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="card space-y-4">
-          <h2 className="text-lg font-bold">Self check-in</h2>
+          <h2 className="font-head text-lg uppercase">Self check-in</h2>
           <div className={`rounded-xl p-4 ${data.checkin_open ? 'bg-emerald-50 text-emerald-900' : 'bg-slate-100'}`}>
             <div className="text-xl font-bold">{data.checkin_open ? 'OPEN: employees can get passes' : 'CLOSED: no passes are issued'}</div>
             <p className="text-sm">Open this on event day. Closing it stops new passes; passes already issued still scan at the gate.</p>
@@ -80,7 +83,7 @@ function Overview({ data, reload }: { data: SettingsRes; reload: () => void }) {
           </div>
         </div>
         <div className="card space-y-4">
-          <h2 className="text-lg font-bold">Gate volunteers</h2>
+          <h2 className="font-head text-lg uppercase">Gate volunteers</h2>
           <p className="text-sm text-slate-600">Volunteers open <b>/gate</b> on their phones and sign in with their name and this PIN. {data.volunteer_pin_set ? 'A PIN is set.' : <b className="text-rose-700">No PIN set yet.</b>}</p>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void save({ volunteer_pin: pin }, 'Gate PIN changed. All volunteers must sign in again.').then(() => setPin('')); }}>
             <input className="input flex-1 font-mono" inputMode="numeric" placeholder="New 6–12 digit PIN" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} maxLength={12} />
@@ -89,19 +92,19 @@ function Overview({ data, reload }: { data: SettingsRes; reload: () => void }) {
           <button className="btn-secondary w-full" onClick={() => save({ sign_out_volunteers: true }, 'All volunteers signed out')}>Sign out all volunteers</button>
         </div>
         <div className="card space-y-3">
-          <h2 className="text-lg font-bold">Event name</h2>
+          <h2 className="font-head text-lg uppercase">Event name</h2>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void save({ event_name: name }, 'Saved'); }}>
             <input className="input flex-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
             <button className="btn-primary">Save</button>
           </form>
         </div>
         <div className="card space-y-3">
-          <h2 className="text-lg font-bold">Security</h2>
+          <h2 className="font-head text-lg uppercase">Security</h2>
           <button className="btn-secondary w-full" onClick={() => save({ sign_out_admins: true }, 'All organizer sessions signed out')}>Sign out every organizer session</button>
         </div>
       </div>
-      {msg && <p role="status" className="font-semibold text-emerald-700">{msg}</p>}
-      {err && <p role="alert" className="font-semibold text-rose-700">{err}</p>}
+      {msg && <p role="status" className="font-bold text-neon-yellow">{msg}</p>}
+      {err && <p role="alert" className="font-bold text-neon-pink">{err}</p>}
     </div>
   );
 }
@@ -146,7 +149,7 @@ function Upload({ reload }: { reload: () => void }) {
   return (
     <div className="space-y-6">
       <div className="card space-y-4">
-        <h2 className="text-lg font-bold">Upload registration list</h2>
+        <h2 className="font-head text-lg uppercase">Upload registration list</h2>
         <p className="text-sm text-slate-600">Excel (.xlsx) or CSV with columns <b>Emp ID</b>, <b>Emp Name</b>, <b>Status</b> (Yes/No). Uploading again updates names and status; it never duplicates people and never touches who has already entered.</p>
         <input ref={input} type="file" accept=".xlsx,.csv" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPreview(null); setMsg(''); setErr(''); }} className="block w-full text-sm" />
         <button className="btn-primary" disabled={!file || busy} onClick={() => send('preview')}>{busy && !preview ? 'Checking…' : 'Check file'}</button>
@@ -189,8 +192,8 @@ function Upload({ reload }: { reload: () => void }) {
           </button>
         </div>
       )}
-      {msg && <p role="status" className="font-semibold text-emerald-700">{msg}</p>}
-      {err && <p role="alert" className="font-semibold text-rose-700">{err}</p>}
+      {msg && <p role="status" className="font-bold text-neon-yellow">{msg}</p>}
+      {err && <p role="alert" className="font-bold text-neon-pink">{err}</p>}
     </div>
   );
 }
@@ -220,7 +223,7 @@ function Attendance() {
       <div className="card space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           {[['entered', 'Entered'], ['not_entered', 'Not yet entered'], ['manual', 'Manual'], ['walk_in', 'Walk-ins'], ['all', 'Everyone']].map(([k, l]) => (
-            <button key={k} onClick={() => { setFilter(k); setPage(0); }} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${filter === k ? 'bg-brand-700 text-white' : 'bg-slate-100'}`}>{l}</button>
+            <button key={k} onClick={() => { setFilter(k); setPage(0); }} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${filter === k ? 'bg-neon-pink text-white' : 'bg-paper-dark'}`}>{l}</button>
           ))}
           <input className="input ml-auto max-w-xs py-2 text-sm" placeholder="Search ID or name" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
           <a className="btn-primary px-3 py-2 text-sm" href="/api/admin/attendance/export">Download Excel</a>
@@ -280,16 +283,19 @@ export default function AdminPage() {
   useEffect(() => { void check(); }, [check]);
   useEffect(() => { if (!authed || tab !== 'overview') return; const t = setInterval(reload, 15_000); return () => clearInterval(t); }, [authed, tab, reload]);
 
-  if (authed === null) return <main className="p-8 text-slate-500">Loading…</main>;
+  if (authed === null) return <main className="p-8 font-head text-neon-cyan">Loading…</main>;
   if (!authed) return <Login onDone={check} />;
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-extrabold text-brand-900">{data?.event_name ?? 'Utsav'} · Entry console</h1>
+        <div className="mr-auto">
+          <Hexaware />
+          <h1 className="mt-1 flex items-baseline gap-3"><span className="mavericks text-3xl">{(data?.event_name ?? 'Mavericks').split(' ')[0]}</span><span className="chrome text-lg tracking-[0.15em]">{(data?.event_name ?? 'Mavericks Utsav 2026').split(' ').slice(1).join(' ')} · Entry console</span></h1>
+        </div>
         {(['overview', 'upload', 'attendance', 'audit'] as Tab[]).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-3 py-2 text-sm font-semibold capitalize ${tab === t ? 'bg-brand-700 text-white' : 'bg-white ring-1 ring-slate-200'}`}>{t}</button>
+          <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-3 py-2 font-head text-xs uppercase tracking-wider ${tab === t ? 'bg-neon-pink text-white shadow-[0_0_14px_#ff2a6d]' : 'bg-night-900 text-neon-cyan ring-1 ring-neon-cyan/50'}`}>{t}</button>
         ))}
-        <button className="text-sm text-slate-500 underline" onClick={async () => { await api('/api/admin/logout', { body: {} }).catch(() => {}); setAuthed(false); }}>Sign out</button>
+        <button className="text-sm text-white/60 underline" onClick={async () => { await api('/api/admin/logout', { body: {} }).catch(() => {}); setAuthed(false); }}>Sign out</button>
       </header>
       {tab === 'overview' && data && <Overview data={data} reload={reload} />}
       {tab === 'upload' && <Upload reload={reload} />}

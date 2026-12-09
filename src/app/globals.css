@@ -2,14 +2,105 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light; }
+/* ---------- Mavericks Utsav 2026: retro synthwave theme ---------- */
+:root { color-scheme: dark; }
 html, body { -webkit-tap-highlight-color: transparent; }
-body { @apply bg-orange-50/40 text-slate-900 antialiased; }
-.input { @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:bg-slate-100; }
-.label { @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500; }
-.btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-base font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60; }
-.btn-primary { @apply btn bg-brand-700 text-white hover:bg-brand-600; }
-.btn-secondary { @apply btn bg-white text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50; }
-.btn-danger { @apply btn bg-rose-600 text-white hover:bg-rose-500; }
-.card { @apply rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200; }
-@media print { .no-print { display: none !important; } body { background: white; } }
+body {
+  @apply min-h-dvh bg-night-950 text-white antialiased;
+  font-family: 'Space Mono', ui-monospace, monospace;
+  background-image:
+    radial-gradient(ellipse 120% 60% at 50% 0%, rgba(162, 57, 255, 0.35), transparent 60%),
+    linear-gradient(180deg, #0b0220 0%, #140433 55%, #22074f 100%);
+  background-attachment: fixed;
+}
+/* CRT scanlines over everything (purely decorative, ignores clicks) */
+body::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 60;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0 1px, transparent 1px 3px);
+  mix-blend-mode: multiply;
+}
+
+@layer components {
+  /* neon perspective grid floor, used behind page heroes */
+  .retro-floor {
+    position: fixed; left: -50%; right: -50%; bottom: 0; height: 38vh; z-index: -1; pointer-events: none;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,42,109,0.55) 0 2px, transparent 2px 64px),
+      repeating-linear-gradient(0deg, rgba(255,42,109,0.55) 0 2px, transparent 2px 44px);
+    transform: perspective(300px) rotateX(62deg); transform-origin: bottom;
+    mask-image: linear-gradient(to top, black 30%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to top, black 30%, transparent 100%);
+  }
+  .retro-sun {
+    width: 220px; height: 110px; border-radius: 220px 220px 0 0; margin: 0 auto;
+    background: linear-gradient(180deg, #ffd319 0%, #ff8a00 45%, #ff2a6d 100%);
+    -webkit-mask-image: repeating-linear-gradient(180deg, black 0 60%, transparent 60% 64%, black 64% 74%, transparent 74% 79%, black 79% 87%, transparent 87% 92%, black 92%);
+    mask-image: repeating-linear-gradient(180deg, black 0 60%, transparent 60% 64%, black 64% 74%, transparent 74% 79%, black 79% 87%, transparent 87% 92%, black 92%);
+    filter: drop-shadow(0 0 24px rgba(255, 42, 109, 0.65));
+  }
+  .mavericks {
+    @apply font-display uppercase leading-none tracking-wide;
+    color: #fff;
+    text-shadow: 0 0 6px #ff2a6d, 0 0 18px #ff2a6d, 0 0 36px #a239ff;
+  }
+  .chrome {
+    @apply font-head uppercase;
+    background: linear-gradient(180deg, #ffffff 0%, #c9f6ff 38%, #3a2b7a 50%, #05d9e8 54%, #ffffff 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 0 #ff2a6d);
+  }
+  .hexaware {
+    @apply font-head text-[11px] uppercase tracking-[0.45em] text-neon-cyan;
+    text-shadow: 0 0 8px rgba(5, 217, 232, 0.7);
+  }
+  .input {
+    @apply w-full rounded-xl border-2 border-night-700 bg-paper px-4 py-3 font-mono text-base text-night-950 outline-none transition placeholder:text-night-700/50 focus:border-neon-pink focus:ring-4 focus:ring-neon-pink/30 disabled:opacity-60;
+  }
+  .label { @apply mb-1 block font-head text-[11px] uppercase tracking-widest text-night-700; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 font-head text-base uppercase tracking-wide transition active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn-primary { @apply btn text-white; background: linear-gradient(90deg, #ff2a6d, #ff8a00); box-shadow: 0 4px 0 #9d0b4a, 0 0 18px rgba(255, 42, 109, 0.55); }
+  .btn-primary:active { box-shadow: 0 2px 0 #9d0b4a, 0 0 18px rgba(255, 42, 109, 0.55); }
+  .btn-secondary { @apply btn border-2 border-night-900 bg-paper text-night-950; box-shadow: 0 4px 0 #140433; }
+  .btn-danger { @apply btn bg-rose-600 text-white; box-shadow: 0 4px 0 #7f1d1d; }
+  /* cream "paper" panels with a chunky retro shadow */
+  .card { @apply rounded-2xl border-2 border-night-900 bg-paper p-5 text-night-950; box-shadow: 6px 6px 0 #ff2a6d, 6px 6px 22px rgba(255, 42, 109, 0.35); }
+  .neon-panel { @apply rounded-2xl border-2 border-neon-cyan/70 bg-night-900/80 p-5; box-shadow: 0 0 18px rgba(5, 217, 232, 0.35), inset 0 0 18px rgba(5, 217, 232, 0.12); }
+}
+
+/* ---------- the entry pass (ticket) ---------- */
+.ticket { position: relative; z-index: 70; filter: drop-shadow(0 18px 30px rgba(0,0,0,0.55)) drop-shadow(0 0 22px rgba(255,42,109,0.35)); }
+.ticket-top {
+  position: relative; overflow: hidden; border-radius: 22px 22px 0 0;
+  background: linear-gradient(180deg, #140433 0%, #33106e 48%, #ff2a6d 78%, #ff8a00 100%);
+}
+.ticket-top .grid-floor {
+  position: absolute; left: -40%; right: -40%; bottom: -10px; height: 55%;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,211,25,0.7) 0 2px, transparent 2px 34px),
+    repeating-linear-gradient(0deg, rgba(255,211,25,0.7) 0 2px, transparent 2px 22px);
+  transform: perspective(160px) rotateX(58deg); transform-origin: bottom; opacity: 0.55;
+}
+.ticket-top .stars { position: absolute; inset: 0; background-image:
+  radial-gradient(1px 1px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 72% 12%, #fff, transparent),
+  radial-gradient(1.5px 1.5px at 40% 30%, #fff, transparent), radial-gradient(1px 1px at 88% 34%, #fff, transparent),
+  radial-gradient(1px 1px at 25% 40%, #fff, transparent), radial-gradient(1.5px 1.5px at 60% 8%, #fff, transparent); opacity: 0.8; }
+.ticket-body { background: #fff4e0; color: #0b0220; }
+.ticket-perf { position: relative; height: 26px;
+  background:
+    radial-gradient(circle at 0 50%, transparent 13px, #fff4e0 13.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent 13px, #fff4e0 13.5px) right / 51% 100% no-repeat; }
+.ticket-perf span { position: absolute; left: 20px; right: 20px; top: 12px; border-top: 3px dashed #c9a877; }
+.ticket-stub { border-radius: 0 0 22px 22px; background: #f3dfbd; color: #0b0220; }
+.ticket-barcode { height: 34px; background: repeating-linear-gradient(90deg, #0b0220 0 2px, transparent 2px 4px, #0b0220 4px 7px, transparent 7px 8px, #0b0220 8px 9px, transparent 9px 12px); }
+.stamp {
+  position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-14deg);
+  border: 5px double #d9184f; color: #d9184f; border-radius: 12px; padding: 6px 14px; background: rgba(255,244,224,0.85);
+  font-family: Bungee, sans-serif; text-align: center; mix-blend-mode: multiply;
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body::after { display: none; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

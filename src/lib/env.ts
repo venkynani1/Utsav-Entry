@@ -30,7 +30,7 @@ export function key(purpose: 'pass' | 'volunteer' | 'admin' | 'device'): Buffer 
 export const env = {
   adminPassword: () => {
     const p = required('UE_ADMIN_PASSWORD');
-    if (p.length < 8) throw new UeError('CONFIG', 'UE_ADMIN_PASSWORD must be at least 8 characters');
+    if (p.length < 6) throw new UeError('CONFIG', 'UE_ADMIN_PASSWORD must be at least 6 characters');
     return p;
   },
   timezone: () => process.env.UE_TIMEZONE || 'Asia/Kolkata',

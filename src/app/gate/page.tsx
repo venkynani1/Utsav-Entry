@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, fmtTime } from '@/components/api';
+import { EventTitle, Hexaware } from '@/components/brand';
 
 /* ------------------------------------------------------------------ types */
 type Scan =
@@ -70,22 +71,24 @@ function Login({ me, onDone }: { me: Me; onDone: () => void }) {
   }
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4">
+      <div className="retro-floor" />
+      <div className="mb-6 text-center"><Hexaware /><div className="mt-4"><EventTitle name={me.event_name} size="sm" /></div></div>
       <form onSubmit={submit} className="card space-y-4">
-        <div>
-          <div className="text-sm font-semibold uppercase tracking-widest text-brand-700">{me.event_name}</div>
-          <h1 className="text-2xl font-extrabold">Entry gate</h1>
-          <p className="text-sm text-slate-600">Volunteers sign in with their name and the gate PIN.</p>
+        <div className="text-center">
+          <div className="label">{me.event_name}</div>
+          <h1 className="font-head text-3xl uppercase">Entry gate</h1>
+          <p className="text-sm">Volunteers sign in with their name and the gate PIN.</p>
         </div>
-        {!me.pin_set && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">The organizer has not set a gate PIN yet.</p>}
+        {!me.pin_set && <p className="rounded-xl border-2 border-neon-orange bg-neon-yellow/30 p-3 text-sm">The organizer has not set a gate PIN yet.</p>}
         <label className="block"><span className="label">Your name</span>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="name" required />
         </label>
         <label className="block"><span className="label">Gate PIN</span>
-          <input className="input text-center font-mono text-2xl tracking-[0.4em]" type="password" inputMode="numeric" pattern="[0-9]*"
+          <input className="input text-center text-2xl tracking-[0.4em]" type="password" inputMode="numeric" pattern="[0-9]*"
             value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} maxLength={12} required />
         </label>
-        {err && <p role="alert" className="text-sm font-semibold text-rose-700">{err}</p>}
-        <button className="btn-primary w-full" disabled={busy}>{busy ? 'Signing in…' : 'Start scanning'}</button>
+        {err && <p role="alert" className="text-sm font-bold text-rose-700">{err}</p>}
+        <button className="btn-primary w-full" disabled={busy}>{busy ? 'Signing in…' : 'Start scanning ▶'}</button>
       </form>
     </main>
   );
@@ -101,43 +104,44 @@ function ResultScreen({ r, onNext, onManual }: { r: Scan; onNext: () => void; on
   }, [green, onNext]);
   const empId = 'emp_id' in r ? r.emp_id : undefined;
   return (
-    <div className={`fixed inset-0 z-30 flex flex-col text-white ${green ? 'bg-emerald-600' : r.result === 'error' ? 'bg-amber-600' : 'bg-rose-600'}`}
+    <div className={`fixed inset-0 z-30 flex flex-col text-white ${green ? 'bg-[#00a86b]' : r.result === 'error' ? 'bg-[#c26a00]' : 'bg-[#d9184f]'}`}
+      style={{ backgroundImage: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.10) 0 2px, transparent 2px 5px), radial-gradient(ellipse at 50% 35%, rgba(255,255,255,0.25), transparent 60%)' }}
       onClick={green ? onNext : undefined}>
       <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-        <div className="text-[96px] font-black leading-none">{green ? '✓' : r.result === 'error' ? '!' : '✕'}</div>
+        <div className="font-head text-[96px] leading-none" style={{ textShadow: '0 0 24px rgba(255,255,255,0.7)' }}>{green ? '✓' : r.result === 'error' ? '!' : '✕'}</div>
         {r.result === 'allow' && (<>
-          <div className="mt-2 text-3xl font-extrabold tracking-wide">ALLOW</div>
-          <div className="mt-6 break-words text-5xl font-black leading-tight">{r.name}</div>
+          <div className="mt-2 font-head text-4xl tracking-widest" style={{ textShadow: '3px 3px 0 #0b0220' }}>ALLOW</div>
+          <div className="mt-6 break-words font-head text-5xl uppercase leading-tight" style={{ textShadow: '3px 3px 0 #0b0220' }}>{r.name}</div>
           <div className="mt-3 font-mono text-2xl opacity-90">{r.emp_id}</div>
           {r.walk_in && <div className="mt-2 rounded-full bg-white/20 px-3 py-1 text-sm font-semibold">Walk-in (not on list)</div>}
           <div className="mt-4 text-lg opacity-90">Check the name matches the badge</div>
         </>)}
         {r.result === 'already' && (<>
-          <div className="mt-2 text-3xl font-extrabold">ALREADY ENTERED</div>
-          <div className="mt-4 text-4xl font-black">{r.name}</div>
+          <div className="mt-2 font-head text-3xl" style={{ textShadow: '3px 3px 0 #0b0220' }}>ALREADY ENTERED</div>
+          <div className="mt-4 font-head text-4xl uppercase">{r.name}</div>
           <div className="mt-2 font-mono text-xl opacity-90">{r.emp_id}</div>
           <div className="mt-4 text-2xl font-bold">at {fmtTime(r.entered_at)}{r.entered_by ? ` by ${r.entered_by}` : ''}</div>
         </>)}
         {r.result === 'not_registered' && (<>
-          <div className="mt-2 text-3xl font-extrabold">NOT REGISTERED</div>
-          <div className="mt-4 text-4xl font-black">{r.name}</div>
+          <div className="mt-2 font-head text-3xl" style={{ textShadow: '3px 3px 0 #0b0220' }}>NOT REGISTERED</div>
+          <div className="mt-4 font-head text-4xl uppercase">{r.name}</div>
           <div className="mt-2 font-mono text-xl opacity-90">{r.emp_id}</div>
           <div className="mt-4 text-xl">Ask them to wait. Check the badge, then admit manually if allowed.</div>
         </>)}
         {r.result === 'invalid' && (<>
-          <div className="mt-2 text-3xl font-extrabold">NOT A VALID PASS</div>
+          <div className="mt-2 font-head text-3xl" style={{ textShadow: '3px 3px 0 #0b0220' }}>NOT A VALID PASS</div>
           <div className="mt-4 text-xl">Ask for their employee ID and check them in manually.</div>
         </>)}
         {r.result === 'error' && (<>
-          <div className="mt-2 text-3xl font-extrabold">COULD NOT CHECK</div>
+          <div className="mt-2 font-head text-3xl" style={{ textShadow: '3px 3px 0 #0b0220' }}>COULD NOT CHECK</div>
           <div className="mt-4 text-xl">{r.message}</div>
         </>)}
       </div>
       <div className="grid gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {!green && r.result !== 'already' && (
-          <button className="btn w-full bg-white py-5 text-xl text-slate-900" onClick={(e) => { e.stopPropagation(); onManual(empId); }}>Enter ID manually</button>
+          <button className="btn w-full border-2 border-night-950 bg-paper py-5 text-xl text-night-950" onClick={(e) => { e.stopPropagation(); onManual(empId); }}>Enter ID manually</button>
         )}
-        <button className="btn w-full bg-black/25 py-5 text-2xl text-white ring-2 ring-white/60" onClick={(e) => { e.stopPropagation(); onNext(); }}>
+        <button className="btn w-full bg-night-950/40 py-5 text-2xl text-white ring-2 ring-white/70" onClick={(e) => { e.stopPropagation(); onNext(); }}>
           Next scan
         </button>
       </div>
@@ -178,22 +182,22 @@ function Manual({ initialId, onClose, onAdmitted }: { initialId?: string; onClos
   }
 
   return (
-    <div className="fixed inset-0 z-40 overflow-y-auto bg-white">
+    <div className="fixed inset-0 z-40 overflow-y-auto bg-night-950">
       <div className="mx-auto max-w-md space-y-4 p-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-extrabold">Manual entry</h2>
+          <h2 className="font-head text-2xl uppercase text-neon-yellow">Manual entry</h2>
           <button className="btn-secondary px-3 py-2 text-sm" onClick={onClose}>Back to scan</button>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); void find(empId); }} className="flex gap-2">
-          <input className="input flex-1 text-center font-mono text-2xl tracking-widest" inputMode="numeric" pattern="[0-9]*" maxLength={15}
+          <input className="input flex-1 text-center text-2xl tracking-widest" inputMode="numeric" pattern="[0-9]*" maxLength={15}
             placeholder="Employee ID" value={empId} onChange={(e) => { setEmpId(e.target.value.replace(/\D/g, '')); setFound(null); }} autoFocus={!initialId} />
           <button className="btn-primary" disabled={busy}>Find</button>
         </form>
         {found && (
           <div className="card space-y-3">
             {found.found ? (<>
-              <div className="text-3xl font-black">{found.name}</div>
-              <div className="font-mono text-lg text-slate-600">{found.emp_id}</div>
+              <div className="font-head text-3xl uppercase">{found.name}</div>
+              <div className="font-mono text-lg">{found.emp_id}</div>
               <div className={`inline-block rounded-full px-3 py-1 text-sm font-bold ${found.registered ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
                 {found.registered ? 'Registered' : 'Not registered (Status No)'}
               </div>
@@ -208,14 +212,14 @@ function Manual({ initialId, onClose, onAdmitted }: { initialId?: string; onClos
               <label className="block"><span className="label">Note (optional)</span>
                 <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="e.g. badge checked, approved by HR" />
               </label>
-              <button className="btn w-full bg-emerald-600 py-4 text-xl text-white" disabled={busy || (!found.found && name.trim().length < 2)} onClick={admit}>
+              <button className="btn w-full bg-[#00a86b] py-4 text-xl text-white" disabled={busy || (!found.found && name.trim().length < 2)} onClick={admit}>
                 {busy ? 'Saving…' : `Admit ${found.found ? found.name : name || ''}`.trim()}
               </button>
             </>)}
           </div>
         )}
-        {err && <p role="alert" className="font-semibold text-rose-700">{err}</p>}
-        <p className="text-xs text-slate-500">Every manual entry is recorded with your name.</p>
+        {err && <p role="alert" className="font-bold text-neon-pink">{err}</p>}
+        <p className="text-xs text-white/60">Every manual entry is recorded with your name.</p>
       </div>
     </div>
   );
@@ -233,7 +237,7 @@ function StatsPanel({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-40 bg-slate-900/60 p-4" onClick={onClose}>
       <div className="card mx-auto mt-16 max-w-sm" onClick={(e) => e.stopPropagation()}>
-        <h2 className="mb-4 text-2xl font-extrabold">Attendance</h2>
+        <h2 className="mb-4 font-head text-2xl uppercase">Attendance</h2>
         {!s ? <p>Loading…</p> : (
           <div className="grid grid-cols-2 gap-3 text-center">
             <div className="rounded-xl bg-emerald-50 p-3"><div className="text-4xl font-black text-emerald-700">{s.entered}</div><div className="text-sm">Entered</div></div>
@@ -379,7 +383,7 @@ export default function GatePage() {
     };
   }, [me?.signed_in, onCode]);
 
-  if (!me) return <main className="flex min-h-dvh items-center justify-center bg-black text-white">Loading…</main>;
+  if (!me) return <main className="flex min-h-dvh items-center justify-center font-head text-neon-cyan">Loading…</main>;
   if (!me.signed_in) return <Login me={me} onDone={loadMe} />;
 
   async function signOut() {
@@ -388,21 +392,21 @@ export default function GatePage() {
   }
 
   return (
-    <main className="fixed inset-0 bg-black text-white" onPointerDown={unlockAudio}>
+    <main className="fixed inset-0 bg-night-950 text-white" onPointerDown={unlockAudio}>
       <video ref={videoRef} playsInline muted autoPlay className="absolute inset-0 h-full w-full object-cover" />
       {/* aiming frame */}
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <div className="aspect-square w-[70vmin] rounded-3xl border-4 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+        <div className="aspect-square w-[70vmin] rounded-3xl border-4 border-neon-pink shadow-[0_0_0_9999px_rgba(11,2,32,0.45),0_0_24px_#ff2a6d]" />
       </div>
       <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div>
-          <div className="text-xs uppercase tracking-widest text-orange-200">{me.event_name} gate</div>
-          <div className="font-semibold">{me.name}</div>
+          <div className="mavericks text-xl">{me.event_name.split(' ')[0]}</div>
+          <div className="font-head text-xs uppercase tracking-widest text-neon-cyan">Gate · {me.name}</div>
           <button className="mt-1 rounded-md bg-white/15 px-2 py-1 text-xs" onClick={signOut}>Sign out</button>
         </div>
-        <button onClick={() => setShowStats(true)} className="rounded-xl bg-black/60 px-3 py-1.5 text-right ring-1 ring-white/30" aria-label="Checked in out of expected">
-          <div className="text-2xl font-black tabular-nums leading-tight">
-            <span className="text-emerald-300">{count ? count.entered.toLocaleString() : '…'}</span>
+        <button onClick={() => setShowStats(true)} className="rounded-xl bg-night-950/80 px-3 py-1.5 text-right ring-2 ring-neon-cyan/70" style={{ boxShadow: '0 0 14px rgba(5,217,232,0.45)' }} aria-label="Checked in out of expected">
+          <div className="font-head text-2xl tabular-nums leading-tight">
+            <span className="text-neon-yellow" style={{ textShadow: '0 0 10px #ffd319' }}>{count ? count.entered.toLocaleString() : '…'}</span>
             <span className="text-base font-semibold text-white/70"> / {count ? count.registered.toLocaleString() : '…'}</span>
           </div>
           <div className="text-[10px] uppercase tracking-wider text-white/70">checked in / expected</div>
@@ -410,13 +414,13 @@ export default function GatePage() {
       </div>
       {mode === 'checking' && (
         <div className="absolute inset-x-0 top-1/2 flex justify-center">
-          <div className="rounded-full bg-black/70 px-5 py-2 text-lg font-semibold">Checking…</div>
+          <div className="rounded-full bg-night-950/80 px-5 py-2 font-head text-lg text-neon-cyan">Checking…</div>
         </div>
       )}
       {camError && <div className="absolute inset-x-4 top-24 rounded-xl bg-amber-500 p-4 text-center font-semibold text-black">{camError}</div>}
       <div className="absolute inset-x-0 bottom-0 grid grid-cols-2 gap-3 bg-gradient-to-t from-black/80 to-transparent p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <button className="btn bg-white py-4 text-slate-900" onClick={() => setManual({})}>Manual entry</button>
-        <button className="btn bg-brand-700 py-4 text-white" onClick={() => setShowStats(true)}>Attendance</button>
+        <button className="btn-secondary py-4" onClick={() => setManual({})}>Manual entry</button>
+        <button className="btn-primary py-4" onClick={() => setShowStats(true)}>Attendance</button>
       </div>
       {mode === 'result' && result && <ResultScreen r={result} onNext={next} onManual={(id) => { setManual({ id }); next(); }} />}
       {manual && <Manual initialId={manual.id} onClose={() => setManual(null)} onAdmitted={(r) => { setManual(null); show(r); }} />}
