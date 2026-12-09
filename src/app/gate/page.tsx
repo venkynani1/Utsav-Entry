@@ -1,0 +1,403 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ApiError, fmtTime } from '@/components/api';
+
+/* ------------------------------------------------------------------ types */
+type Scan =
+  | { result: 'allow'; name: string; emp_id: string; entered_at: string; walk_in?: boolean }
+  | { result: 'already'; name: string; emp_id: string; entered_at: string; entered_by: string | null }
+  | { result: 'not_registered'; name: string; emp_id: string }
+  | { result: 'invalid' }
+  | { result: 'error'; message: string };
+interface Me { signed_in: boolean; name: string | null; event_name: string; pin_set: boolean }
+interface Lookup { found: boolean; emp_id: string; name: string | null; registered: boolean; entered_at: string | null; entered_by: string | null }
+interface Stats { registered: number; entered: number; by_scan: number; by_manual: number; mine: number }
+
+declare global {
+  interface Window { BarcodeDetector?: new (o: { formats: string[] }) => { detect: (s: CanvasImageSource) => Promise<{ rawValue: string }[]> } }
+}
+
+const AUTO_NEXT_MS = 2500; // green screen returns to scanning by itself
+const SAME_CODE_IGNORE_MS = 8000; // the pass that was just processed is ignored while it is still in view
+
+/* ------------------------------------------------------------------ feedback */
+let audioCtx: AudioContext | null = null;
+function unlockAudio() {
+  try {
+    audioCtx ??= new AudioContext();
+    if (audioCtx.state === 'suspended') void audioCtx.resume();
+  } catch { /* no audio */ }
+}
+function beep(ok: boolean) {
+  try {
+    if (!audioCtx) return;
+    const tones = ok ? [[880, 0, 0.12]] : [[220, 0, 0.18], [220, 0.25, 0.18]];
+    for (const [f, start, dur] of tones) {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.frequency.value = f;
+      o.type = ok ? 'sine' : 'square';
+      g.gain.value = 0.15;
+      o.connect(g).connect(audioCtx.destination);
+      o.start(audioCtx.currentTime + start);
+      o.stop(audioCtx.currentTime + start + dur);
+    }
+    navigator.vibrate?.(ok ? 80 : [200, 100, 200]);
+  } catch { /* ignore */ }
+}
+
+/* ------------------------------------------------------------------ login */
+function Login({ me, onDone }: { me: Me; onDone: () => void }) {
+  const [name, setName] = useState(() => (typeof localStorage !== 'undefined' ? localStorage.getItem('ue_vol_name') ?? '' : ''));
+  const [pin, setPin] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    unlockAudio();
+    setBusy(true);
+    setErr('');
+    try {
+      await api('/api/gate/login', { body: { name, pin } });
+      localStorage.setItem('ue_vol_name', name);
+      onDone();
+    } catch (x) {
+      setErr(x instanceof ApiError ? x.message : 'Sign-in failed');
+    } finally {
+      setBusy(false);
+      setPin('');
+    }
+  }
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4">
+      <form onSubmit={submit} className="card space-y-4">
+        <div>
+          <div className="text-sm font-semibold uppercase tracking-widest text-brand-700">{me.event_name}</div>
+          <h1 className="text-2xl font-extrabold">Entry gate</h1>
+          <p className="text-sm text-slate-600">Volunteers sign in with their name and the gate PIN.</p>
+        </div>
+        {!me.pin_set && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">The organizer has not set a gate PIN yet.</p>}
+        <label className="block"><span className="label">Your name</span>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="name" required />
+        </label>
+        <label className="block"><span className="label">Gate PIN</span>
+          <input className="input text-center font-mono text-2xl tracking-[0.4em]" type="password" inputMode="numeric" pattern="[0-9]*"
+            value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} maxLength={12} required />
+        </label>
+        {err && <p role="alert" className="text-sm font-semibold text-rose-700">{err}</p>}
+        <button className="btn-primary w-full" disabled={busy}>{busy ? 'Signing in…' : 'Start scanning'}</button>
+      </form>
+    </main>
+  );
+}
+
+/* ------------------------------------------------------------------ result overlay */
+function ResultScreen({ r, onNext, onManual }: { r: Scan; onNext: () => void; onManual: (empId?: string) => void }) {
+  const green = r.result === 'allow';
+  useEffect(() => {
+    if (!green) return;
+    const t = setTimeout(onNext, AUTO_NEXT_MS);
+    return () => clearTimeout(t);
+  }, [green, onNext]);
+  const empId = 'emp_id' in r ? r.emp_id : undefined;
+  return (
+    <div className={`fixed inset-0 z-30 flex flex-col text-white ${green ? 'bg-emerald-600' : r.result === 'error' ? 'bg-amber-600' : 'bg-rose-600'}`}
+      onClick={green ? onNext : undefined}>
+      <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+        <div className="text-[96px] font-black leading-none">{green ? '✓' : r.result === 'error' ? '!' : '✕'}</div>
+        {r.result === 'allow' && (<>
+          <div className="mt-2 text-3xl font-extrabold tracking-wide">ALLOW</div>
+          <div className="mt-6 break-words text-5xl font-black leading-tight">{r.name}</div>
+          <div className="mt-3 font-mono text-2xl opacity-90">{r.emp_id}</div>
+          {r.walk_in && <div className="mt-2 rounded-full bg-white/20 px-3 py-1 text-sm font-semibold">Walk-in (not on list)</div>}
+          <div className="mt-4 text-lg opacity-90">Check the name matches the badge</div>
+        </>)}
+        {r.result === 'already' && (<>
+          <div className="mt-2 text-3xl font-extrabold">ALREADY ENTERED</div>
+          <div className="mt-4 text-4xl font-black">{r.name}</div>
+          <div className="mt-2 font-mono text-xl opacity-90">{r.emp_id}</div>
+          <div className="mt-4 text-2xl font-bold">at {fmtTime(r.entered_at)}{r.entered_by ? ` by ${r.entered_by}` : ''}</div>
+        </>)}
+        {r.result === 'not_registered' && (<>
+          <div className="mt-2 text-3xl font-extrabold">NOT REGISTERED</div>
+          <div className="mt-4 text-4xl font-black">{r.name}</div>
+          <div className="mt-2 font-mono text-xl opacity-90">{r.emp_id}</div>
+          <div className="mt-4 text-xl">Ask them to wait. Check the badge, then admit manually if allowed.</div>
+        </>)}
+        {r.result === 'invalid' && (<>
+          <div className="mt-2 text-3xl font-extrabold">NOT A VALID PASS</div>
+          <div className="mt-4 text-xl">Ask for their employee ID and check them in manually.</div>
+        </>)}
+        {r.result === 'error' && (<>
+          <div className="mt-2 text-3xl font-extrabold">COULD NOT CHECK</div>
+          <div className="mt-4 text-xl">{r.message}</div>
+        </>)}
+      </div>
+      <div className="grid gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {!green && r.result !== 'already' && (
+          <button className="btn w-full bg-white py-5 text-xl text-slate-900" onClick={(e) => { e.stopPropagation(); onManual(empId); }}>Enter ID manually</button>
+        )}
+        <button className="btn w-full bg-black/25 py-5 text-2xl text-white ring-2 ring-white/60" onClick={(e) => { e.stopPropagation(); onNext(); }}>
+          Next scan
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ manual entry */
+function Manual({ initialId, onClose, onAdmitted }: { initialId?: string; onClose: () => void; onAdmitted: (r: Scan) => void }) {
+  const [empId, setEmpId] = useState(initialId ?? '');
+  const [found, setFound] = useState<Lookup | null>(null);
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const find = useCallback(async (id: string) => {
+    setErr('');
+    setFound(null);
+    if (id.length < 4) return setErr('Enter the employee ID from the badge');
+    setBusy(true);
+    try { setFound(await api<Lookup>('/api/gate/lookup', { body: { emp_id: id } })); }
+    catch (x) { setErr(x instanceof ApiError ? x.message : 'Lookup failed'); }
+    finally { setBusy(false); }
+  }, []);
+  useEffect(() => { if (initialId) void find(initialId); }, [initialId, find]);
+
+  async function admit() {
+    if (!found) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const r = await api<Scan>('/api/gate/admit', { body: { emp_id: found.emp_id, name: found.found ? null : name, note: note || null } });
+      onAdmitted(r);
+    } catch (x) {
+      setErr(x instanceof ApiError ? x.message : 'Could not admit');
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="fixed inset-0 z-40 overflow-y-auto bg-white">
+      <div className="mx-auto max-w-md space-y-4 p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-extrabold">Manual entry</h2>
+          <button className="btn-secondary px-3 py-2 text-sm" onClick={onClose}>Back to scan</button>
+        </div>
+        <form onSubmit={(e) => { e.preventDefault(); void find(empId); }} className="flex gap-2">
+          <input className="input flex-1 text-center font-mono text-2xl tracking-widest" inputMode="numeric" pattern="[0-9]*" maxLength={15}
+            placeholder="Employee ID" value={empId} onChange={(e) => { setEmpId(e.target.value.replace(/\D/g, '')); setFound(null); }} autoFocus={!initialId} />
+          <button className="btn-primary" disabled={busy}>Find</button>
+        </form>
+        {found && (
+          <div className="card space-y-3">
+            {found.found ? (<>
+              <div className="text-3xl font-black">{found.name}</div>
+              <div className="font-mono text-lg text-slate-600">{found.emp_id}</div>
+              <div className={`inline-block rounded-full px-3 py-1 text-sm font-bold ${found.registered ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                {found.registered ? 'Registered' : 'Not registered (Status No)'}
+              </div>
+              {found.entered_at && <div className="rounded-xl bg-rose-50 p-3 font-semibold text-rose-800">Already entered at {fmtTime(found.entered_at)}{found.entered_by ? ` by ${found.entered_by}` : ''}</div>}
+            </>) : (<>
+              <div className="rounded-xl bg-amber-50 p-3 text-amber-900"><b>Not on the list.</b> Check their badge and type the name exactly as printed.</div>
+              <label className="block"><span className="label">Name on badge</span>
+                <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
+              </label>
+            </>)}
+            {!found.entered_at && (<>
+              <label className="block"><span className="label">Note (optional)</span>
+                <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="e.g. badge checked, approved by HR" />
+              </label>
+              <button className="btn w-full bg-emerald-600 py-4 text-xl text-white" disabled={busy || (!found.found && name.trim().length < 2)} onClick={admit}>
+                {busy ? 'Saving…' : `Admit ${found.found ? found.name : name || ''}`.trim()}
+              </button>
+            </>)}
+          </div>
+        )}
+        {err && <p role="alert" className="font-semibold text-rose-700">{err}</p>}
+        <p className="text-xs text-slate-500">Every manual entry is recorded with your name.</p>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ stats */
+function StatsPanel({ onClose }: { onClose: () => void }) {
+  const [s, setS] = useState<Stats | null>(null);
+  useEffect(() => {
+    const load = () => api<Stats>('/api/gate/stats').then(setS).catch(() => {});
+    load();
+    const t = setInterval(load, 10_000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div className="fixed inset-0 z-40 bg-slate-900/60 p-4" onClick={onClose}>
+      <div className="card mx-auto mt-16 max-w-sm" onClick={(e) => e.stopPropagation()}>
+        <h2 className="mb-4 text-2xl font-extrabold">Attendance</h2>
+        {!s ? <p>Loading…</p> : (
+          <div className="grid grid-cols-2 gap-3 text-center">
+            <div className="rounded-xl bg-emerald-50 p-3"><div className="text-4xl font-black text-emerald-700">{s.entered}</div><div className="text-sm">Entered</div></div>
+            <div className="rounded-xl bg-slate-100 p-3"><div className="text-4xl font-black">{s.registered}</div><div className="text-sm">Registered</div></div>
+            <div className="rounded-xl bg-slate-50 p-3"><div className="text-2xl font-bold">{s.by_scan}</div><div className="text-sm">By QR</div></div>
+            <div className="rounded-xl bg-slate-50 p-3"><div className="text-2xl font-bold">{s.by_manual}</div><div className="text-sm">Manual</div></div>
+            <div className="col-span-2 rounded-xl bg-brand-50 p-3"><div className="text-2xl font-bold">{s.mine}</div><div className="text-sm">Admitted by you</div></div>
+          </div>
+        )}
+        <button className="btn-secondary mt-4 w-full" onClick={onClose}>Close</button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ scanner */
+export default function GatePage() {
+  const [me, setMe] = useState<Me | null>(null);
+  const [mode, setMode] = useState<'scanning' | 'checking' | 'result'>('scanning');
+  const [result, setResult] = useState<Scan | null>(null);
+  const [manual, setManual] = useState<{ id?: string } | null>(null);
+  const [showStats, setShowStats] = useState(false);
+  const [camError, setCamError] = useState('');
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const modeRef = useRef(mode);
+  const pausedRef = useRef(false); // manual/stats open
+  const lastRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
+
+  modeRef.current = mode;
+  pausedRef.current = !!manual || showStats;
+
+  const loadMe = useCallback(() => api<Me>('/api/gate/me').then(setMe).catch(() => setMe({ signed_in: false, name: null, event_name: 'Utsav', pin_set: true })), []);
+  useEffect(() => { void loadMe(); }, [loadMe]);
+
+  const next = useCallback(() => {
+    setResult(null);
+    setMode('scanning');
+  }, []);
+
+  const show = useCallback((r: Scan) => {
+    beep(r.result === 'allow');
+    setResult(r);
+    setMode('result');
+  }, []);
+
+  const onCode = useCallback(async (code: string) => {
+    const now = Date.now();
+    if (code === lastRef.current.code && now - lastRef.current.at < SAME_CODE_IGNORE_MS) return;
+    lastRef.current = { code, at: now };
+    if (!code.startsWith('UE1.')) return show({ result: 'invalid' });
+    setMode('checking');
+    try {
+      const r = await api<Scan>('/api/gate/scan', { body: { token: code } });
+      lastRef.current = { code, at: Date.now() };
+      show(r);
+    } catch (x) {
+      lastRef.current = { code: '', at: 0 }; // allow an immediate retry
+      if (x instanceof ApiError && x.status === 401) { setMode('scanning'); void loadMe(); return; }
+      show({ result: 'error', message: x instanceof ApiError ? x.message : 'Network problem. Scan again.' });
+    }
+  }, [show, loadMe]);
+
+  // Camera + decode loop. The camera keeps running the whole time, so "Next scan" is instant.
+  useEffect(() => {
+    if (!me?.signed_in) return;
+    let stream: MediaStream | null = null;
+    let stopped = false;
+    let raf = 0;
+    let lastJsqr = 0;
+    let decoding = false;
+    let wakeLock: { release: () => Promise<void> } | null = null;
+    let jsQR: typeof import('jsqr').default | null = null;
+    const detector = window.BarcodeDetector ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+
+    async function start() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+        if (stopped) return stream.getTracks().forEach((t) => t.stop());
+        const v = videoRef.current!;
+        v.srcObject = stream;
+        await v.play();
+        setCamError('');
+      } catch {
+        setCamError('Camera not available. Allow camera access for this site, or use manual entry.');
+        return;
+      }
+      if (!detector) jsQR = (await import('jsqr')).default;
+      try { wakeLock = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* optional */ }
+      raf = requestAnimationFrame(tick);
+    }
+
+    async function tick(ts: number) {
+      if (stopped) return;
+      raf = requestAnimationFrame(tick);
+      const v = videoRef.current;
+      if (decoding || !v || v.readyState < 2 || modeRef.current !== 'scanning' || pausedRef.current) return;
+      decoding = true;
+      try {
+        let text: string | null = null;
+        if (detector) {
+          const codes = await detector.detect(v);
+          text = codes[0]?.rawValue ?? null;
+        } else if (jsQR && ts - lastJsqr > 60) {
+          lastJsqr = ts;
+          const scale = Math.min(1, 640 / v.videoWidth);
+          const w = Math.round(v.videoWidth * scale), h = Math.round(v.videoHeight * scale);
+          const c = (canvasRef.current ??= document.createElement('canvas'));
+          c.width = w; c.height = h;
+          const ctx = c.getContext('2d', { willReadFrequently: true })!;
+          ctx.drawImage(v, 0, 0, w, h);
+          const img = ctx.getImageData(0, 0, w, h);
+          text = jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' })?.data ?? null;
+        }
+        if (text && modeRef.current === 'scanning' && !pausedRef.current) void onCode(text.trim());
+      } catch { /* frame not ready */ } finally {
+        decoding = false;
+      }
+    }
+
+    void start();
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      stream?.getTracks().forEach((t) => t.stop());
+      void wakeLock?.release().catch(() => {});
+    };
+  }, [me?.signed_in, onCode]);
+
+  if (!me) return <main className="flex min-h-dvh items-center justify-center bg-black text-white">Loading…</main>;
+  if (!me.signed_in) return <Login me={me} onDone={loadMe} />;
+
+  async function signOut() {
+    await api('/api/gate/logout', { body: {} }).catch(() => {});
+    void loadMe();
+  }
+
+  return (
+    <main className="fixed inset-0 bg-black text-white" onPointerDown={unlockAudio}>
+      <video ref={videoRef} playsInline muted autoPlay className="absolute inset-0 h-full w-full object-cover" />
+      {/* aiming frame */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div className="aspect-square w-[70vmin] rounded-3xl border-4 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+      </div>
+      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div>
+          <div className="text-xs uppercase tracking-widest text-orange-200">{me.event_name} gate</div>
+          <div className="font-semibold">{me.name}</div>
+        </div>
+        <button className="rounded-lg bg-white/15 px-3 py-2 text-sm" onClick={signOut}>Sign out</button>
+      </div>
+      {mode === 'checking' && (
+        <div className="absolute inset-x-0 top-1/2 flex justify-center">
+          <div className="rounded-full bg-black/70 px-5 py-2 text-lg font-semibold">Checking…</div>
+        </div>
+      )}
+      {camError && <div className="absolute inset-x-4 top-24 rounded-xl bg-amber-500 p-4 text-center font-semibold text-black">{camError}</div>}
+      <div className="absolute inset-x-0 bottom-0 grid grid-cols-2 gap-3 bg-gradient-to-t from-black/80 to-transparent p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <button className="btn bg-white py-4 text-slate-900" onClick={() => setManual({})}>Manual entry</button>
+        <button className="btn bg-brand-700 py-4 text-white" onClick={() => setShowStats(true)}>Attendance</button>
+      </div>
+      {mode === 'result' && result && <ResultScreen r={result} onNext={next} onManual={(id) => { setManual({ id }); next(); }} />}
+      {manual && <Manual initialId={manual.id} onClose={() => setManual(null)} onAdmitted={(r) => { setManual(null); show(r); }} />}
+      {showStats && <StatsPanel onClose={() => setShowStats(false)} />}
+    </main>
+  );
+}
