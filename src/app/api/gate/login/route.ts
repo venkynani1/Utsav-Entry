@@ -11,9 +11,10 @@ import { volunteerNameSchema } from '@/lib/validation';
 export const runtime = 'nodejs';
 
 /** Volunteer signs in with their name + the gate PIN the organizer set. */
+/* 15 volunteers may share one office Wi-Fi address, so allow 30 wrong PINs per address (the all-gates cap of 100 still stops guessing). */
 export const POST = route(async (req) => {
   const { name, pin } = await body(req, z.object({ name: volunteerNameSchema, pin: z.string().trim().max(12) }));
-  const ipRule = { key: `gate-fail:ip:${clientIp(req)}`, max: 10, windowSeconds: WINDOW };
+  const ipRule = { key: `gate-fail:ip:${clientIp(req)}`, max: 30, windowSeconds: WINDOW };
   const allRule = { key: 'gate-fail:all', max: 100, windowSeconds: WINDOW };
   if ((await overLimit(db(), ipRule)) || (await overLimit(db(), allRule))) {
     throw new UeError('RATE_LIMITED', 'Too many wrong PINs. Wait 15 minutes or ask the organizer.', { retryAfter: WINDOW });
