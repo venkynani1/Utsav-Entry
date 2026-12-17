@@ -6,7 +6,7 @@ import { scan } from '@/lib/services/entry';
 import { UeError } from '@/lib/errors';
 
 export const runtime = 'nodejs';
-export const preferredRegion = 'bom1';
+export const preferredRegion = 'sin1';
 
 /** Hot path: signature check in memory, then a single SQL statement. */
 export const POST = route(async (req) => {

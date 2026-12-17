@@ -39,7 +39,7 @@ npm run db:migrate
 npm run dev
 ```
 
-On Vercel: add a Neon database from the Marketplace, set `UE_SECRET` and `UE_ADMIN_PASSWORD`, deploy. Migrations run on every build (`vercel.json`). Region is `bom1` (Mumbai).
+On Vercel: add a Neon database from the Marketplace, set `UE_SECRET` and `UE_ADMIN_PASSWORD`, deploy. Migrations run on every build (`vercel.json`). Region is `sin1` (Singapore), the same region as the Neon database, so each database call is a short hop.
 
 ## Tests
 

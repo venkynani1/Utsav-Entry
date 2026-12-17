@@ -4,6 +4,9 @@
  *   UE_LOAD_BASE_URL=http://localhost:3200 UE_LOAD_DATABASE_URL=postgres://.../db \
  *   UE_ADMIN_PASSWORD=... npx vitest run tests/load/burst
  *
+ * Vercel-like run: UE_LOAD_GATES=15 UE_LOAD_SKIP_ASSETS=1, with the app's database traffic sent through a
+ * proxy that adds the server-to-database delay (see tests/load/latency-proxy.mjs).
+ *
  * Phase 1 "1000 people scan the poster QR at the same second": every phone fires at once and does what a
  *   real phone does: load the page, ask for its saved passes, submit its Emp ID. 10% tap Submit twice,
  *   5% make a typo first. A few unregistered people try too.
@@ -91,7 +94,8 @@ run(`burst: ${N} people at once, ${GATES} gates at once`, () => {
       const text = await (await fetch(BASE + css)).text();
       for (const m of text.matchAll(/url\(([^)]+\.woff2)\)/g)) assets.push(new URL(m[1].replace(/["']/g, ''), BASE + css).pathname);
     }
-    const unique = [...new Set(assets)];
+    // On Vercel these files come from the CDN, not from our functions: UE_LOAD_SKIP_ASSETS=1 leaves them out.
+    const unique = process.env.UE_LOAD_SKIP_ASSETS === '1' ? [] : [...new Set(assets)];
     console.log(`each phone downloads ${unique.length} files on first visit`);
 
     // ---------- Phase 1: everyone at the same second ----------
