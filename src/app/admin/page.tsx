@@ -4,7 +4,7 @@ import { api, ApiError } from '@/components/api';
 import { EventTitle, Hexaware } from '@/components/brand';
 
 interface Stats { registered: number; entered: number; entered_registered: number; by_scan: number; by_manual: number; walk_ins: number; passes_issued: number }
-interface SettingsRes { event_name: string; checkin_open: boolean; volunteer_pin_set: boolean; stats: Stats }
+interface SettingsRes { event_name: string; checkin_open: boolean; volunteer_pin_set: boolean; manual_pin_set: boolean; stats: Stats }
 type Tab = 'overview' | 'upload' | 'attendance' | 'audit';
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
@@ -56,6 +56,7 @@ function StatTiles({ s }: { s: Stats }) {
 function Overview({ data, reload }: { data: SettingsRes; reload: () => void }) {
   const [name, setName] = useState(data.event_name);
   const [pin, setPin] = useState('');
+  const [manualPin, setManualPin] = useState('');
   const [wipe, setWipe] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -81,6 +82,7 @@ function Overview({ data, reload }: { data: SettingsRes; reload: () => void }) {
           <div className="flex flex-wrap gap-2 text-sm">
             <a className="btn-secondary px-3 py-2 text-sm" href="/admin/poster" target="_blank">Print check-in QR poster</a>
             <a className="btn-secondary px-3 py-2 text-sm" href="/gate" target="_blank">Open gate scanner</a>
+            <a className="btn-secondary px-3 py-2 text-sm" href="/gate-manual" target="_blank">Open manual-entry gate</a>
           </div>
         </div>
         <div className="card space-y-4">
@@ -91,6 +93,14 @@ function Overview({ data, reload }: { data: SettingsRes; reload: () => void }) {
             <button className="btn-primary" disabled={pin.length < 6}>Set PIN</button>
           </form>
           <button className="btn-secondary w-full" onClick={() => save({ sign_out_volunteers: true }, 'All volunteers signed out')}>Sign out all volunteers</button>
+        </div>
+        <div className="card space-y-4">
+          <h2 className="font-head text-lg uppercase">Manual-entry gate</h2>
+          <p className="text-sm text-slate-600">Only trusted volunteers get this PIN. They open <b>/gate-manual</b>, which can scan passes and also admit people by Employee ID. The normal <b>/gate</b> page can only scan. {data.manual_pin_set ? 'A manual-entry PIN is set.' : <b className="text-rose-700">No manual-entry PIN set yet.</b>}</p>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void save({ manual_pin: manualPin }, 'Manual-entry PIN changed. Manual-entry phones must sign in again.').then(() => setManualPin('')); }}>
+            <input className="input flex-1 font-mono" inputMode="numeric" placeholder="New 6–12 digit PIN (not the gate PIN)" value={manualPin} onChange={(e) => setManualPin(e.target.value.replace(/\D/g, ''))} maxLength={12} />
+            <button className="btn-primary" disabled={manualPin.length < 6}>Set PIN</button>
+          </form>
         </div>
         <div className="card space-y-3">
           <h2 className="font-head text-lg uppercase">Event name</h2>

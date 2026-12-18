@@ -16,11 +16,13 @@ function cookieOpts(maxAge: number, sameSite: 'lax' | 'strict' = 'strict') {
 }
 
 // ---------- volunteers (name + shared gate PIN). Changing the PIN signs every volunteer out.
-export interface Volunteer { n: string; v: number; x: number }
+/** m = manual-entry PIN version when signed in on /gate-manual with the manual PIN. */
+export interface Volunteer { n: string; v: number; x: number; m?: number }
 
-export function setVolunteerCookie(res: NextResponse, name: string, version: number) {
+export function setVolunteerCookie(res: NextResponse, name: string, version: number, manualVersion?: number) {
   const x = Math.floor(Date.now() / 1000) + VOLUNTEER_HOURS * 3600;
-  res.cookies.set(VOLUNTEER_COOKIE, signValue('volunteer', { n: name, v: version, x }), cookieOpts(VOLUNTEER_HOURS * 3600));
+  const value: Record<string, unknown> = manualVersion === undefined ? { n: name, v: version, x } : { n: name, v: version, x, m: manualVersion };
+  res.cookies.set(VOLUNTEER_COOKIE, signValue('volunteer', value), cookieOpts(VOLUNTEER_HOURS * 3600));
 }
 export function clearCookie(res: NextResponse, name: string) {
   res.cookies.set(name, '', cookieOpts(0));
@@ -37,6 +39,22 @@ export async function requireVolunteer(db: Queryable): Promise<Volunteer> {
   const { rows } = await db.query('select volunteer_version from settings where id = 1');
   if (rows[0]?.volunteer_version !== v.v) throw new UeError('UNAUTHORIZED', 'The gate PIN changed. Please sign in again');
   return v;
+}
+
+/** Manual entry (lookup / admit by Emp ID) only for phones signed in on /gate-manual with the manual-entry PIN. */
+export async function requireManualVolunteer(db: Queryable): Promise<Volunteer> {
+  const v = await volunteerFromCookie();
+  if (!v) throw new UeError('UNAUTHORIZED', 'Please sign in to the gate again');
+  const { rows } = await db.query('select volunteer_version, manual_version from settings where id = 1');
+  checkManualAccess(v, rows[0]);
+  return v;
+}
+
+/** Pure check behind requireManualVolunteer, so it can be unit-tested without cookies. */
+export function checkManualAccess(v: Volunteer, s: { volunteer_version: number; manual_version: number } | undefined): void {
+  if (s?.volunteer_version !== v.v) throw new UeError('UNAUTHORIZED', 'The gate PIN changed. Please sign in again');
+  if (v.m === undefined) throw new UeError('FORBIDDEN', 'Manual entry is only on the manual-entry gate (/gate-manual)');
+  if (s.manual_version !== v.m) throw new UeError('UNAUTHORIZED', 'The manual-entry PIN changed. Please sign in again');
 }
 
 // ---------- organizer console
