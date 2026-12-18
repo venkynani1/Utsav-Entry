@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, fmtTime } from '@/components/api';
 import { EventTitle, Hexaware } from '@/components/brand';
+import { shouldProcess, NO_SCAN, type LastScan } from '@/lib/scanGate';
 
 /* ------------------------------------------------------------------ types */
 type Scan =
@@ -19,7 +20,6 @@ declare global {
 }
 
 const AUTO_NEXT_MS = 2500; // green screen returns to scanning by itself
-const SAME_CODE_IGNORE_MS = 8000; // the pass that was just processed is ignored while it is still in view
 
 /* ------------------------------------------------------------------ feedback */
 let audioCtx: AudioContext | null = null;
@@ -266,7 +266,7 @@ export default function GatePage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modeRef = useRef(mode);
   const pausedRef = useRef(false); // manual/stats open
-  const lastRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
+  const lastRef = useRef<LastScan>(NO_SCAN);
 
   modeRef.current = mode;
   pausedRef.current = !!manual || showStats;
@@ -286,6 +286,8 @@ export default function GatePage() {
   }, [me?.signed_in, refreshCount]);
 
   const next = useCallback(() => {
+    // Closing a red screen lets the same pass be scanned again almost at once.
+    if (!lastRef.current.green) lastRef.current = { ...lastRef.current, closedAt: Date.now() };
     setResult(null);
     setMode('scanning');
   }, []);
@@ -301,17 +303,20 @@ export default function GatePage() {
   }, [refreshCount]);
 
   const onCode = useCallback(async (code: string) => {
-    const now = Date.now();
-    if (code === lastRef.current.code && now - lastRef.current.at < SAME_CODE_IGNORE_MS) return;
-    lastRef.current = { code, at: now };
-    if (!code.startsWith('UE1.')) return show({ result: 'invalid' });
+    if (!shouldProcess(code, Date.now(), modeRef.current, lastRef.current)) return;
+    if (!code.startsWith('UE1.')) {
+      lastRef.current = { code, at: Date.now(), green: false, closedAt: null };
+      return show({ result: 'invalid' });
+    }
+    modeRef.current = 'checking';
+    setResult(null);
     setMode('checking');
     try {
       const r = await api<Scan>('/api/gate/scan', { body: { token: code } });
-      lastRef.current = { code, at: Date.now() };
+      lastRef.current = { code, at: Date.now(), green: r.result === 'allow', closedAt: null };
       show(r);
     } catch (x) {
-      lastRef.current = { code: '', at: 0 }; // allow an immediate retry
+      lastRef.current = NO_SCAN; // allow an immediate retry
       if (x instanceof ApiError && x.status === 401) { setMode('scanning'); void loadMe(); return; }
       show({ result: 'error', message: x instanceof ApiError ? x.message : 'Network problem. Scan again.' });
     }
@@ -350,7 +355,8 @@ export default function GatePage() {
       if (stopped) return;
       raf = requestAnimationFrame(tick);
       const v = videoRef.current;
-      if (decoding || !v || v.readyState < 2 || modeRef.current !== 'scanning' || pausedRef.current) return;
+      // Keeps decoding behind a result screen too, so the next person's pass replaces it without a tap.
+      if (decoding || !v || v.readyState < 2 || modeRef.current === 'checking' || pausedRef.current) return;
       decoding = true;
       try {
         let text: string | null = null;
@@ -368,7 +374,7 @@ export default function GatePage() {
           const img = ctx.getImageData(0, 0, w, h);
           text = jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' })?.data ?? null;
         }
-        if (text && modeRef.current === 'scanning' && !pausedRef.current) void onCode(text.trim());
+        if (text && (modeRef.current as string) !== 'checking' && !pausedRef.current) void onCode(text.trim());
       } catch { /* frame not ready */ } finally {
         decoding = false;
       }
@@ -423,7 +429,7 @@ export default function GatePage() {
         <button className="btn-primary py-4" onClick={() => setShowStats(true)}>Attendance</button>
       </div>
       {mode === 'result' && result && <ResultScreen r={result} onNext={next} onManual={(id) => { setManual({ id }); next(); }} />}
-      {manual && <Manual initialId={manual.id} onClose={() => setManual(null)} onAdmitted={(r) => { setManual(null); show(r); }} />}
+      {manual && <Manual initialId={manual.id} onClose={() => setManual(null)} onAdmitted={(r) => { setManual(null); lastRef.current = { ...lastRef.current, green: true, at: Date.now(), closedAt: null }; show(r); }} />}
       {showStats && <StatsPanel onClose={() => setShowStats(false)} />}
     </main>
   );
