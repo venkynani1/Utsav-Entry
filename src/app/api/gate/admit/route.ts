@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { route, json, body } from '@/lib/http';
 import { db } from '@/lib/db';
-import { requireVolunteer } from '@/lib/auth';
+import { requireManualVolunteer } from '@/lib/auth';
 import { admitManually } from '@/lib/services/entry';
 import { cleanName, empIdSchema } from '@/lib/validation';
 
@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 
 /** Manual entry for the red case. Always logged with the volunteer's name. */
 export const POST = route(async (req) => {
-  const v = await requireVolunteer(db());
+  const v = await requireManualVolunteer(db());
   const b = await body(req, z.object({
     emp_id: empIdSchema,
     name: z.string().max(120).optional().nullable(),
