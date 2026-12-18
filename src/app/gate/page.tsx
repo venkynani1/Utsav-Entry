@@ -19,7 +19,7 @@ declare global {
   interface Window { BarcodeDetector?: new (o: { formats: string[] }) => { detect: (s: CanvasImageSource) => Promise<{ rawValue: string }[]> } }
 }
 
-const AUTO_NEXT_MS = 2500; // green screen returns to scanning by itself
+const AUTO_NEXT_MS = 2000; // green screen returns to scanning by itself
 
 /* ------------------------------------------------------------------ feedback */
 let audioCtx: AudioContext | null = null;

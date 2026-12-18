@@ -5,7 +5,7 @@
  * front of the phone. These rules stop that from flashing results, without making a volunteer
  * wait when they deliberately scan again or move on to the next person.
  */
-export const GREEN_SAME_CODE_MS = 8000; // after ALLOW, the same pass is ignored while it is probably still in view
+export const GREEN_SAME_CODE_MS = 2000; // after ALLOW, the same pass still in view for 2 s is checked again (shows ALREADY ENTERED)
 export const RED_SAME_CODE_MS = 1200; // after a red screen is closed, a short pause before the same code shows again
 export const MIN_RESULT_MS = 900; // a result stays at least this long before the next person's pass replaces it
 
