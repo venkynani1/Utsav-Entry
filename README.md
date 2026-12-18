@@ -13,7 +13,7 @@ Entry passes for the Hexaware Utsav festival. Next.js 15, TypeScript, Tailwind, 
    - `/gate` can only scan. Manual entry by Emp ID is on **`/gate-manual`**, which can also scan and needs a separate **manual-entry PIN** the organizer sets in `/admin` (give it only to trusted volunteers). The server refuses manual lookups and admits from phones signed in with the ordinary gate PIN.
    - Green ALLOW with the full name and Emp ID (compare with the badge). Returns to scanning by itself after 2.5 s, or tap **Next scan**. The camera never stops, so there is no lag.
    - Red ALREADY ENTERED at time, by volunteer, with name.
-   - Red NOT REGISTERED / NOT A VALID PASS with an **Enter ID manually** button: look up the ID, admit (works for Status No and for people not on the list, who are recorded as walk-ins). Every manual entry is logged with the volunteer's name.
+   - Red NOT REGISTERED / NOT A VALID PASS (on `/gate-manual` with an **Enter ID manually** button; on `/gate` "send them to the manual-entry desk"): look up the ID, admit (works for Status No and for people not on the list, who are recorded as walk-ins). Every manual entry is logged with the volunteer's name.
    - **Attendance** button shows live counts.
 5. **Organizer** Attendance tab: who entered and when, filters, search, undo a mistaken entry, **Download Excel**.
 
